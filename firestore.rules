@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'wallet', 'level']) &&
+             data.uid is string &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 50 &&
+             data.wallet is number &&
+             data.level in ['Beginner', 'Intermediate', 'Advanced'];
+    }
+    function isValidTopic(data) {
+      return data.keys().hasAll(['title', 'words']) &&
+             data.title is string && data.title.size() > 0 &&
+             data.words is list;
+    }
+    function isValidProgress(data) {
+      return data.keys().hasAll(['userId', 'word', 'correctCount', 'incorrectCount']) &&
+             data.userId is string &&
+             data.word is string &&
+             data.correctCount is number &&
+             data.incorrectCount is number;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+
+      match /progress/{wordId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidProgress(request.resource.data);
+      }
+    }
+
+    match /topics/{topicId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidTopic(request.resource.data);
+      allow update: if isAuthenticated() && (request.resource.data.createdBy == request.auth.uid) && isValidTopic(request.resource.data);
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "WordQuest Treasure",
+  "description": "An interactive educational game for children to improve vocabulary and sentence skills with a fun reward system.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

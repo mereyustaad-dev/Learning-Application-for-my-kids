@@ -1,0 +1,69 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user profile information, wallet balance, and progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Unique user ID" },
+        "name": { "type": "string", "description": "Player name" },
+        "avatar": { "type": "string", "description": "Avatar identifier or URL" },
+        "wallet": { "type": "number", "description": "Current wallet balance" },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"], "description": "Current progress level" },
+        "streak": { "type": "number", "description": "Daily login streak" },
+        "lastLogin": { "type": "string", "format": "date-time", "description": "Last login timestamp" },
+        "accuracy": { "type": "number", "description": "Overall accuracy percentage" },
+        "totalWordsLearned": { "type": "number", "description": "Count of words mastered" }
+      },
+      "required": ["uid", "name", "wallet", "level"]
+    },
+    "Topic": {
+      "title": "Learning Topic",
+      "description": "Represents a set of vocabulary words and sentences for a specific theme.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "words": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "word": { "type": "string" },
+              "meaning": { "type": "string" },
+              "example": { "type": "string" },
+              "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] }
+            }
+          }
+        },
+        "createdBy": { "type": "string", "description": "UID of the parent/teacher who uploaded it" }
+      }
+    },
+    "Progress": {
+      "title": "Learning Progress",
+      "description": "Tracks performance on specific words.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "word": { "type": "string" },
+        "correctCount": { "type": "number" },
+        "incorrectCount": { "type": "number" },
+        "lastAttempt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/topics/{topicId}": {
+      "schema": "Topic",
+      "description": "Global or user-created learning topics"
+    },
+    "/users/{userId}/progress/{wordId}": {
+      "schema": "Progress",
+      "description": "Detailed word-by-word progress for each user"
+    }
+  }
+}
