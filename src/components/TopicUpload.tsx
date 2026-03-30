@@ -5,6 +5,7 @@ import { generateTopicFromFile } from '../services/geminiService';
 import { db } from '../firebase';
 import { collection, addDoc } from 'firebase/firestore';
 import { UserProfile } from '../types';
+import { handleFirestoreError, OperationType } from '../lib/firestoreError';
 
 export default function TopicUpload({ user }: { user: UserProfile }) {
   const [input, setInput] = useState('');
@@ -61,11 +62,15 @@ export default function TopicUpload({ user }: { user: UserProfile }) {
       }
       
       // Save to Firestore
-      await addDoc(collection(db, 'topics'), {
-        ...generatedTopic,
-        createdBy: user.uid,
-        createdAt: new Date().toISOString()
-      });
+      try {
+        await addDoc(collection(db, 'topics'), {
+          ...generatedTopic,
+          createdBy: user.uid,
+          createdAt: new Date().toISOString()
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'topics');
+      }
 
       setSuccess(true);
       setFile(null);

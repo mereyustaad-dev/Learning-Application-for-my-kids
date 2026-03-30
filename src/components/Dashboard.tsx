@@ -11,8 +11,9 @@ import {
   Zap
 } from 'lucide-react';
 import { db } from '../firebase';
-import { collection, query, getDocs, where } from 'firebase/firestore';
+import { collection, query, getDocs } from 'firebase/firestore';
 import { UserProfile, WordProgress } from '../types';
+import { handleFirestoreError, OperationType } from '../lib/firestoreError';
 
 export default function Dashboard({ user }: { user: UserProfile }) {
   const [progress, setProgress] = useState<WordProgress[]>([]);
@@ -20,11 +21,16 @@ export default function Dashboard({ user }: { user: UserProfile }) {
 
   useEffect(() => {
     const fetchProgress = async () => {
-      const q = query(collection(db, 'users', user.uid, 'progress'));
-      const querySnapshot = await getDocs(q);
-      const data = querySnapshot.docs.map(doc => doc.data() as WordProgress);
-      setProgress(data);
-      setLoading(false);
+      try {
+        const q = query(collection(db, 'users', user.uid, 'progress'));
+        const querySnapshot = await getDocs(q);
+        const data = querySnapshot.docs.map(doc => doc.data() as WordProgress);
+        setProgress(data);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.GET, `users/${user.uid}/progress`);
+      } finally {
+        setLoading(false);
+      }
     };
 
     fetchProgress();

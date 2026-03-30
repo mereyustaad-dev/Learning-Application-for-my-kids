@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { auth, db } from './firebase';
 import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
-import { doc, getDoc, setDoc, onSnapshot, collection, getDocs, addDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, onSnapshot, collection, getDocs, addDoc, getDocFromServer } from 'firebase/firestore';
 import { UserProfile, Topic } from './types';
+import { handleFirestoreError, OperationType } from './lib/firestoreError';
 import { motion, AnimatePresence } from 'motion/react';
 import { Coins, Trophy, User, LogOut, BookOpen, LayoutDashboard, PlusCircle, Gamepad2 } from 'lucide-react';
 import { cn } from './lib/utils';
@@ -18,31 +19,48 @@ export default function App() {
   const [view, setView] = useState<'game' | 'dashboard' | 'upload'>('game');
 
   useEffect(() => {
+    const testConnection = async () => {
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+      } catch (error) {
+        if(error instanceof Error && error.message.includes('the client is offline')) {
+          console.error("Please check your Firebase configuration. ");
+        }
+      }
+    };
+    testConnection();
+  }, []);
+
+  useEffect(() => {
     const seedTopics = async () => {
       const topicsRef = collection(db, 'topics');
-      const snap = await getDocs(topicsRef);
-      if (snap.empty) {
-        const initialTopics: Omit<Topic, 'id'>[] = [
-          {
-            title: "Nature Adventure 🌿",
-            words: [
-              { word: "Forest", meaning: "A large area covered with trees.", example: "We went for a walk in the deep, green forest.", difficulty: "Easy" },
-              { word: "Mountain", meaning: "A very high hill.", example: "The mountain peak was covered in white snow.", difficulty: "Easy" },
-              { word: "River", meaning: "A large natural stream of water.", example: "The fish swim fast in the blue river.", difficulty: "Easy" }
-            ]
-          },
-          {
-            title: "Space Journey 🚀",
-            words: [
-              { word: "Astronaut", meaning: "A person who travels in space.", example: "The astronaut wore a big white space suit.", difficulty: "Medium" },
-              { word: "Galaxy", meaning: "A huge group of stars and planets.", example: "Our galaxy is called the Milky Way.", difficulty: "Hard" },
-              { word: "Planet", meaning: "A large round object that moves around a star.", example: "Earth is the third planet from the sun.", difficulty: "Medium" }
-            ]
+      try {
+        const snap = await getDocs(topicsRef);
+        if (snap.empty) {
+          const initialTopics: Omit<Topic, 'id'>[] = [
+            {
+              title: "Nature Adventure 🌿",
+              words: [
+                { word: "Forest", meaning: "A large area covered with trees.", example: "We went for a walk in the deep, green forest.", difficulty: "Easy" },
+                { word: "Mountain", meaning: "A very high hill.", example: "The mountain peak was covered in white snow.", difficulty: "Easy" },
+                { word: "River", meaning: "A large natural stream of water.", example: "The fish swim fast in the blue river.", difficulty: "Easy" }
+              ]
+            },
+            {
+              title: "Space Journey 🚀",
+              words: [
+                { word: "Astronaut", meaning: "A person who travels in space.", example: "The astronaut wore a big white space suit.", difficulty: "Medium" },
+                { word: "Galaxy", meaning: "A huge group of stars and planets.", example: "Our galaxy is called the Milky Way.", difficulty: "Hard" },
+                { word: "Planet", meaning: "A large round object that moves around a star.", example: "Earth is the third planet from the sun.", difficulty: "Medium" }
+              ]
+            }
+          ];
+          for (const topic of initialTopics) {
+            await addDoc(topicsRef, topic);
           }
-        ];
-        for (const topic of initialTopics) {
-          await addDoc(topicsRef, topic);
         }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.GET, 'topics');
       }
     };
     seedTopics();
@@ -70,9 +88,12 @@ export default function App() {
               accuracy: 0,
               totalWordsLearned: 0
             };
-            setDoc(userRef, initialProfile);
+            setDoc(userRef, initialProfile).catch(err => handleFirestoreError(err, OperationType.WRITE, `users/${firebaseUser.uid}`));
             setUser(initialProfile);
           }
+          setLoading(false);
+        }, (error) => {
+          handleFirestoreError(error, OperationType.GET, `users/${firebaseUser.uid}`);
           setLoading(false);
         });
 

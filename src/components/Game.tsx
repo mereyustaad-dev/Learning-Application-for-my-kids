@@ -19,6 +19,7 @@ import { collection, getDocs, doc, updateDoc, increment, setDoc, getDoc } from '
 import { UserProfile, Topic, Word, Difficulty } from '../types';
 import { checkSentence } from '../services/geminiService';
 import { cn } from '../lib/utils';
+import { handleFirestoreError, OperationType } from '../lib/firestoreError';
 
 type GameMode = 'vocab' | 'sentence' | 'quiz';
 
@@ -37,10 +38,15 @@ export default function Game({ user }: { user: UserProfile }) {
 
   useEffect(() => {
     const fetchTopics = async () => {
-      const querySnapshot = await getDocs(collection(db, 'topics'));
-      const data = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Topic));
-      setTopics(data);
-      setLoading(false);
+      try {
+        const querySnapshot = await getDocs(collection(db, 'topics'));
+        const data = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Topic));
+        setTopics(data);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.GET, 'topics');
+      } finally {
+        setLoading(false);
+      }
     };
     fetchTopics();
   }, []);
@@ -49,30 +55,34 @@ export default function Game({ user }: { user: UserProfile }) {
     const userRef = doc(db, 'users', user.uid);
     const progressRef = doc(db, 'users', user.uid, 'progress', word.replace(/\s+/g, '_'));
     
-    // Update wallet and stats
-    await updateDoc(userRef, {
-      wallet: increment(amount),
-      totalWordsLearned: isCorrect ? increment(1) : increment(0),
-      // Simple accuracy update logic
-      accuracy: Math.round(((user.accuracy * user.totalWordsLearned + (isCorrect ? 100 : 0)) / (user.totalWordsLearned + 1)))
-    });
+    try {
+      // Update wallet and stats
+      await updateDoc(userRef, {
+        wallet: increment(amount),
+        totalWordsLearned: isCorrect ? increment(1) : increment(0),
+        // Simple accuracy update logic
+        accuracy: Math.round(((user.accuracy * user.totalWordsLearned + (isCorrect ? 100 : 0)) / (user.totalWordsLearned + 1)))
+      });
 
-    // Update word progress
-    const progressSnap = await getDoc(progressRef);
-    if (progressSnap.exists()) {
-      await updateDoc(progressRef, {
-        correctCount: isCorrect ? increment(1) : increment(0),
-        incorrectCount: isCorrect ? increment(0) : increment(1),
-        lastAttempt: new Date().toISOString()
-      });
-    } else {
-      await setDoc(progressRef, {
-        userId: user.uid,
-        word,
-        correctCount: isCorrect ? 1 : 0,
-        incorrectCount: isCorrect ? 0 : 1,
-        lastAttempt: new Date().toISOString()
-      });
+      // Update word progress
+      const progressSnap = await getDoc(progressRef);
+      if (progressSnap.exists()) {
+        await updateDoc(progressRef, {
+          correctCount: isCorrect ? increment(1) : increment(0),
+          incorrectCount: isCorrect ? increment(0) : increment(1),
+          lastAttempt: new Date().toISOString()
+        });
+      } else {
+        await setDoc(progressRef, {
+          userId: user.uid,
+          word,
+          correctCount: isCorrect ? 1 : 0,
+          incorrectCount: isCorrect ? 0 : 1,
+          lastAttempt: new Date().toISOString()
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
     }
 
     setEarnings(prev => prev + amount);
