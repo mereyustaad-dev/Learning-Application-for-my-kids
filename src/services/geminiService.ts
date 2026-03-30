@@ -1,6 +1,17 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+let aiInstance: GoogleGenAI | null = null;
+
+function getAI() {
+  if (!aiInstance) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error("GEMINI_API_KEY is not defined in environment variables.");
+    }
+    aiInstance = new GoogleGenAI({ apiKey });
+  }
+  return aiInstance;
+}
 
 export interface Word {
   word: string;
@@ -15,6 +26,7 @@ export interface Topic {
 }
 
 export async function generateTopicFromFile(fileData: string, mimeType: string): Promise<Topic> {
+  const ai = getAI();
   const response = await ai.models.generateContent({
     model: "gemini-3-flash-preview",
     contents: [
@@ -63,6 +75,7 @@ export async function generateTopicFromFile(fileData: string, mimeType: string):
 }
 
 export async function checkSentence(word: string, sentence: string): Promise<{ score: number; feedback: string }> {
+  const ai = getAI();
   const response = await ai.models.generateContent({
     model: "gemini-3-flash-preview",
     contents: `Evaluate this sentence formed by a child using the word "${word}": "${sentence}".
